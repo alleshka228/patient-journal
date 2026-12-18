@@ -132,7 +132,9 @@ struct SelectedDayCard: View {
                         .onTapGesture { onOpen() }
 
                         if index < visitors.count - 1 {
-                            Divider().overlay(Theme.separator)
+                            Divider()
+                                .overlay(Theme.separator)
+                                .padding(.leading, 50)
                         }
                     }
                 }
@@ -148,6 +150,6 @@ struct SelectedDayCard: View {
     }
 
     private var subtitle: String {
-        visitors.isEmpty ? "Посещений нет" : RussianDate.patientsCount(visitors.count)
+        visitors.isEmpty ? "Свободный день" : RussianDate.patientsCount(visitors.count)
     }
 }

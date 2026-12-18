@@ -4,8 +4,7 @@ import SwiftUI
 struct PatientsScreen: View {
     @ObservedObject var store: PatientStore
 
-    @State private var showsAdd: Bool = LaunchOptions.showAddPatient
-    @State private var editing: Patient?
+    @State private var editor: PatientEditorRoute? = LaunchOptions.showAddPatient ? PatientEditorRoute.add : nil
 
     var body: some View {
         NavigationStack {
@@ -29,7 +28,7 @@ struct PatientsScreen: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
-                        showsAdd = true
+                        editor = .add
                     } label: {
                         Image(systemName: "plus")
                             .font(.system(size: 20, weight: .semibold))
@@ -37,11 +36,13 @@ struct PatientsScreen: View {
                     .accessibilityLabel("Добавить пациента")
                 }
             }
-            .sheet(isPresented: $showsAdd) {
-                PatientEditorView(store: store, editing: nil)
-            }
-            .sheet(item: $editing) { patient in
-                PatientEditorView(store: store, editing: patient)
+            .sheet(item: $editor) { route in
+                switch route {
+                case .add:
+                    PatientEditorView(store: store, editing: nil)
+                case .edit(let patient):
+                    PatientEditorView(store: store, editing: patient)
+                }
             }
         }
     }
@@ -57,13 +58,13 @@ struct PatientsScreen: View {
                 ForEach(Array(section.entries.enumerated()), id: \.element.id) { index, entry in
                     PatientMonthRow(entry: entry) {
                         if let patient = store.patient(id: entry.id) {
-                            editing = patient
+                            editor = .edit(patient)
                         }
                     }
                     if index < section.entries.count - 1 {
                         Divider()
                             .overlay(Theme.separator)
-                            .padding(.leading, 16)
+                            .padding(.horizontal, 16)
                     }
                 }
             }
@@ -88,6 +89,21 @@ struct PatientsScreen: View {
         }
         .padding(.horizontal, 32)
         .padding(.top, 120)
+    }
+}
+
+/// Одна шторка на два сценария: добавить пациента или открыть существующего на редактирование.
+private enum PatientEditorRoute: Identifiable {
+    case add
+    case edit(Patient)
+
+    var id: String {
+        switch self {
+        case .add:
+            return "add"
+        case .edit(let patient):
+            return patient.id.uuidString
+        }
     }
 }
 

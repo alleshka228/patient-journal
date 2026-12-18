@@ -54,6 +54,7 @@ struct DayDetailView: View {
                                 Divider()
                                     .overlay(Theme.separator)
                                     .padding(.leading, 74)
+                                    .padding(.trailing, 16)
                             }
                         }
                     }
