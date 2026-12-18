@@ -1,0 +1,6 @@
+# Unified line endings: CRLF in .yml breaks workflow shell steps on macOS runner
+* text=auto
+*.yml text eol=lf
+*.sh  text eol=lf
+*.swift text eol=lf
+*.py  text eol=lf

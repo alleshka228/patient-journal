@@ -1,0 +1,111 @@
+name: Screenshots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    name: iOS Simulator screenshots
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices[][] | select(.name | test("iPhone"))][0].udid')
+          if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then
+            echo "no iPhone simulator found"
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | head -30
+
+      - name: Boot simulator
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project PatientJournal.xcodeproj \
+            -scheme PatientJournal \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/DerivedData \
+            build
+
+      - name: Install app
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          APP="build/DerivedData/Build/Products/Debug-iphonesimulator/PatientJournal.app"
+          test -d "$APP" || { echo "app not found: $APP"; find build -name "*.app" -maxdepth 6; exit 1; }
+          xcrun simctl install "$UDID" "$APP"
+
+      - name: Screenshot — calendar with selected day
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl terminate "$UDID" com.example.patientjournal || true
+          xcrun simctl launch "$UDID" com.example.patientjournal -demoData -selectDay 28
+          sleep 10
+          xcrun simctl io "$UDID" screenshot 01-calendar.png
+          ls -lh 01-calendar.png
+
+      - name: Screenshot — day detail
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl terminate "$UDID" com.example.patientjournal || true
+          xcrun simctl launch "$UDID" com.example.patientjournal -demoData -openDay 28
+          sleep 10
+          xcrun simctl io "$UDID" screenshot 02-day-detail.png
+          ls -lh 02-day-detail.png
+
+      - name: Screenshot — patients by month
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl terminate "$UDID" com.example.patientjournal || true
+          xcrun simctl launch "$UDID" com.example.patientjournal -demoData -tabPatients
+          sleep 9
+          xcrun simctl io "$UDID" screenshot 03-patients.png
+          ls -lh 03-patients.png
+
+      - name: Screenshot — add patient form
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl terminate "$UDID" com.example.patientjournal || true
+          xcrun simctl launch "$UDID" com.example.patientjournal -demoData -demoAdd
+          sleep 10
+          xcrun simctl io "$UDID" screenshot 04-add-patient.png
+          ls -lh 04-add-patient.png
+
+      - name: Screenshot — empty calendar
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl terminate "$UDID" com.example.patientjournal || true
+          xcrun simctl launch "$UDID" com.example.patientjournal
+          sleep 10
+          xcrun simctl io "$UDID" screenshot 05-empty-calendar.png
+          ls -lh 05-empty-calendar.png
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-screenshots
+          path: "*.png"
+          if-no-files-found: error
+          retention-days: 30

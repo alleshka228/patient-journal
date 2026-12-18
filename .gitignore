@@ -1,0 +1,23 @@
+# Xcode
+build/
+DerivedData/
+*.xcarchive
+*.xcuserstate
+xcuserdata/
+PatientJournal.xcodeproj/
+PatientJournal.xcworkspace/
+
+# Artifacts
+*.ipa
+Payload/
+
+# Signing — never commit
+*.p12
+*.mobileprovision
+.signing/
+password*.txt
+
+# Misc
+.DS_Store
+__pycache__/
+*.pyc
